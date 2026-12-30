@@ -9,6 +9,7 @@ use tinyasr::{Models, SAMPLE_RATE, Transcription, Word};
 
 mod analysis;
 mod archive;
+mod desktop;
 mod live;
 mod record;
 mod share;
@@ -16,6 +17,7 @@ mod share;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const USAGE: &str = "Usage:
+  microsip-notes  (desktop archive)
   microsip-notes <MicroSIP recordings folder | call.wav>
   microsip-notes --apps
   microsip-notes --record <archive folder> [--app NAME] [--person NAME]
@@ -30,7 +32,9 @@ fn models() -> Result<Models> {
 
 fn main() -> Result<()> {
     let mut args = env::args_os().skip(1);
-    let input = args.next().ok_or(USAGE)?;
+    let Some(input) = args.next() else {
+        return desktop::run();
+    };
     if input == "--help" {
         println!("{USAGE}");
         return Ok(());

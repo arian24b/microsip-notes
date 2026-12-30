@@ -1,0 +1,16 @@
+{
+  "productName": "MicroSIP Notes",
+  "identifier": "com.arian24b.microsipnotes",
+  "build": {"frontendDist": "ui"},
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "title": "MicroSIP Notes", "width": 1180, "height": 780, "minWidth": 740,
+      "minHeight": 540, "dragDropEnabled": false, "incognito": true
+    }],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {"icon":["icons/icon.png","icons/icon.ico"]}
+}

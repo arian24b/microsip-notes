@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MicroSIP Notes</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="mark" viewBox="0 0 32 32">
+          <path d="M4 13v6m6-11v16m6-21v26m6-19v12m6-9v6" stroke-width="3.5" />
+        </symbol>
+        <symbol id="library" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16m5-15 5 14" /></symbol>
+        <symbol id="people" viewBox="0 0 24 24">
+          <circle cx="9" cy="8" r="4" />
+          <path d="M2 20c0-8 14-8 14 0m0-16c5 1 5 7 0 8m2 3q4 1 4 5" />
+        </symbol>
+        <symbol id="calendar" viewBox="0 0 24 24">
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 11h18M8 16h4" />
+        </symbol>
+        <symbol id="lock" viewBox="0 0 24 24">
+          <rect x="4" y="10" width="16" height="11" rx="3" />
+          <path d="M7 10V7a5 5 0 0110 0v3m-5 5v2" />
+        </symbol>
+        <symbol id="sliders" viewBox="0 0 24 24">
+          <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
+          <circle cx="8.5" cy="7" r="2.5" />
+          <circle cx="15.5" cy="17" r="2.5" />
+        </symbol>
+        <symbol id="upload" viewBox="0 0 24 24">
+          <path d="M12 16V3m-5 5 5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4" />
+        </symbol>
+        <symbol id="lens" viewBox="0 0 24 24">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </symbol>
+      </defs>
+    </svg>
+    <main id="gate">
+      <section class="art">
+        <div class="brand">
+          <svg><use href="#mark" /></svg>MicroSIP Notes
+        </div>
+        <div class="field" aria-hidden="true"></div>
+        <div>
+          <small>PERSONAL AUDIO ARCHIVE</small>
+          <h1>Find the moment<br />you remember.</h1>
+          <p>Search Persian notes and play the words behind them.</p>
+        </div>
+      </section>
+      <form id="unlock">
+        <svg class="key"><use href="#lock" /></svg>
+        <h2 id="welcome">Unlock archive</h2>
+        <p id="intro">Enter your passphrase to access recordings on this computer.</p>
+        <label
+          >Passphrase<input type="password" id="password" minlength="12" required autocomplete="off"
+        /></label>
+        <label id="again" hidden
+          >Confirm passphrase<input type="password" id="confirm" autocomplete="off"
+        /></label>
+        <button id="enter" class="primary" disabled>Unlock</button>
+        <p class="hint">
+          Audio and notes stay encrypted on disk. A lost passphrase cannot be recovered.
+        </p>
+      </form>
+    </main>
+    <main id="workspace" hidden>
+      <aside>
+        <div class="brand">
+          <svg><use href="#mark" /></svg>MicroSIP Notes
+        </div>
+        <button id="record" class="lime"><i></i> New recording</button>
+        <section id="transport" hidden>
+          <strong id="mode" role="status"></strong>
+          <div class="row"><button id="pause">Pause</button><button id="stop">Stop</button></div>
+        </section>
+        <small>ARCHIVE</small>
+        <nav>
+          <button data-page="Library">
+            <svg><use href="#library" /></svg>Library
+          </button>
+          <button data-page="Contacts">
+            <svg><use href="#people" /></svg>Contacts
+          </button>
+          <button data-page="Daily digest">
+            <svg><use href="#calendar" /></svg>Daily digest
+          </button>
+        </nav>
+        <div class="bottom">
+          <p id="size"></p>
+          <button id="import">
+            <svg><use href="#upload" /></svg>Import WAV
+          </button>
+          <button id="settings">
+            <svg><use href="#sliders" /></svg>Settings
+          </button>
+          <button id="lockBtn">
+            <svg><use href="#lock" /></svg>Lock archive
+          </button>
+        </div>
+      </aside>
+      <div id="content">
+        <header>
+          <h2 id="page">Library</h2>
+          <span id="count"></span><span class="space"></span> <span id="status">Idle</span
+          ><button id="calendarBtn">Jalali</button>
+        </header>
+        <section id="filters">
+          <label class="search"
+            ><svg><use href="#lens" /></svg
+            ><input
+              id="query"
+              type="search"
+              placeholder="Search archive"
+              dir="auto"
+              aria-label="Search archive"
+          /></label>
+          <select id="kind" aria-label="Search type">
+            <option value="words">Keywords</option>
+            <option value="semantic">Meaning</option>
+          </select>
+          <input type="date" id="day" aria-label="Filter by date" />
+          <button id="clear">Reset</button>
+        </section>
+        <div class="panes">
+          <section id="items" aria-label="Recordings"></section>
+          <section id="detail" aria-label="Recording details"></section>
+        </div>
+      </div>
+    </main>
+    <dialog id="modal">
+      <div class="row">
+        <h2 id="heading"></h2>
+        <button class="close" aria-label="Close">×</button>
+      </div>
+      <form id="form">
+        <section id="fields"></section>
+        <div class="row actions">
+          <button class="close" type="button">Cancel</button
+          ><button class="primary" id="submit">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="message" role="status" hidden></div>
+    <audio id="sound" preload="metadata"></audio>
+  </body>
+</html>
