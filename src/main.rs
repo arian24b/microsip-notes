@@ -7,20 +7,41 @@ use std::{
 };
 use tinyasr::{Models, SAMPLE_RATE, Transcription, Word};
 
+mod record;
+
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+const USAGE: &str = "Usage:
+  microsip-notes <MicroSIP recordings folder | call.wav>
+  microsip-notes --apps
+  microsip-notes --record <archive folder> [--app NAME] [--person NAME]
+Without --app, recording includes all playback on the default output. Ctrl+C saves and stops.";
+
+fn models() -> Result<Models> {
+    Ok(Models::load(tinyasr::Files {
+        asr: include_bytes!("../tinyasr/models/fa.tzf"),
+        vad: include_bytes!("../tinyasr/models/silero_vad.onnx"),
+    })?)
+}
 
 fn main() -> Result<()> {
     let mut args = env::args_os().skip(1);
-    let usage = "Usage: microsip-notes <MicroSIP recordings folder | call.wav>";
-    let input = args.next().ok_or(usage)?;
+    let input = args.next().ok_or(USAGE)?;
+    if input == "--help" {
+        println!("{USAGE}");
+        return Ok(());
+    }
+    if input == "--apps" && args.len() == 0 {
+        return record::apps();
+    }
+    if input == "--record" {
+        return record::run(args);
+    }
     let path = Path::new(&input);
     if args.next().is_some() || !(path.is_dir() || (path.is_file() && is_wav(path))) {
-        return Err(usage.into());
+        return Err(USAGE.into());
     }
-    let models = Models::load(tinyasr::Files {
-        asr: include_bytes!("../tinyasr/models/fa.tzf"),
-        vad: include_bytes!("../tinyasr/models/silero_vad.onnx"),
-    })?;
+    let models = models()?;
     if path.is_file() {
         return process(path, &models);
     }
