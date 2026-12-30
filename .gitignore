@@ -7,3 +7,8 @@
 *.log
 /microsip-notes-windows-x64.zip
 /microsip-notes-macos-arm64.zip
+
+*.sqlite*
+*.db*
+*.opus
+/gen/
