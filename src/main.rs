@@ -9,6 +9,7 @@ use tinyasr::{Models, SAMPLE_RATE, Transcription, Word};
 
 mod analysis;
 mod archive;
+mod live;
 mod record;
 mod share;
 
@@ -181,15 +182,11 @@ struct Notes {
 
 impl Notes {
     fn add(&mut self, words: Vec<Word>) {
-        let Some(first) = words.first() else { return };
-        let seconds = first.start as u32;
-        let mut line = format!("[{:02}:{:02}] ", seconds / 60, seconds % 60);
-        for (index, word) in words.iter().enumerate() {
-            if index > 0 && !word.join {
-                line.push(' ');
-            }
-            line.push_str(&word.text);
-        }
+        let Some(segment) = archive::Line::from_words(words) else {
+            return;
+        };
+        let seconds = segment.second;
+        let mut line = format!("[{:02}:{:02}] {}", seconds / 60, seconds % 60, segment.text);
         line.push('\n');
         // Quote possible follow-ups verbatim so they can be checked against the call.
         if analysis::followup(&line) {

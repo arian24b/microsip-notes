@@ -21,11 +21,8 @@ use std::{
 };
 
 pub fn apps() -> Result<()> {
-    let list = audio::discover(DiscoveryFilter::applications(false, true))?;
-    for target in list.targets {
-        if let Some(name) = target.name() {
-            println!("{name}");
-        }
+    for name in app_names(false)? {
+        println!("{name}");
     }
     Ok(())
 }
@@ -66,22 +63,6 @@ fn options(mut args: impl Iterator<Item = OsString>) -> Result<(PathBuf, Option<
 
 pub fn run(args: impl Iterator<Item = OsString>) -> Result<()> {
     let (folder, app) = options(args)?;
-    let target = if let Some(name) = &app {
-        let scope = if cfg!(target_os = "macos") {
-            ProcessScope::Exact
-        } else {
-            ProcessScope::Tree
-        };
-        Discovery::new()
-            .find_app(name, scope, OnRootExit::Stop)
-            .map_err(|error| format!("{name}: {error}. Use --apps to list running applications."))?
-    } else {
-        CaptureTarget::default_output(DefaultDeviceMode::Follow)
-    };
-    let format = output_format();
-    let request = audio::request(vec![target]).with_output_converter(Some(
-        OutputConverterConfig::new(format.clone(), DitherMode::None),
-    ));
     let models = models()?;
     let stop = Arc::new(AtomicBool::new(false));
     let signal = stop.clone();
@@ -91,11 +72,62 @@ pub fn run(args: impl Iterator<Item = OsString>) -> Result<()> {
         app.as_deref().unwrap_or("all apps on default output"),
         folder.display()
     );
-    let mut manager = CaptureManager::open(request)?;
+    let mut manager = open(app.as_deref().unwrap_or(""), &[])?;
+    record(&mut manager, &stop, &folder, models)
+}
+
+pub fn app_names(active: bool) -> Result<Vec<String>> {
+    let list = audio::discover(DiscoveryFilter::applications(active, !active))?;
+    let mut names: Vec<_> = list
+        .targets
+        .into_iter()
+        .filter_map(|t| t.name().map(|n| n.to_string()))
+        .collect();
+    names.sort();
+    names.dedup();
+    Ok(names)
+}
+
+pub fn open(app: &str, excluded: &[String]) -> Result<CaptureManager> {
+    let scope = if cfg!(target_os = "macos") {
+        ProcessScope::Exact
+    } else {
+        ProcessScope::Tree
+    };
+    let allowed = |name: &str| !excluded.iter().any(|e| e.eq_ignore_ascii_case(name));
+    let targets = if app.is_empty() && excluded.is_empty() {
+        vec![CaptureTarget::default_output(DefaultDeviceMode::Follow)]
+    } else {
+        // A mixed output cannot be redacted. Open only eligible applications.
+        let names = if app.is_empty() {
+            app_names(true)?
+        } else {
+            vec![app.to_owned()]
+        };
+        let mut targets = vec![];
+        for name in names.into_iter().filter(|n| allowed(n)) {
+            let target = Discovery::new()
+                .find_app(&name, scope, OnRootExit::Stop)
+                .map_err(|e| format!("{name}: {e}. Check the running application name."))?;
+            if target.name().is_some_and(|n| allowed(n)) {
+                targets.push(target);
+            }
+        }
+        if targets.is_empty() {
+            return Err("No eligible active apps. Start playback in an allowed app first.".into());
+        }
+        targets
+    };
+    let format = output_format();
+    let request = audio::request(targets).with_output_converter(Some(OutputConverterConfig::new(
+        format.clone(),
+        DitherMode::None,
+    )));
+    let manager = CaptureManager::open(request)?;
     if manager.output_format().map(AsRef::as_ref) != Some(&format) {
         return Err("Capture backend did not provide 16 kHz mono PCM".into());
     }
-    record(&mut manager, &stop, &folder, models)
+    Ok(manager)
 }
 
 fn output_format() -> Format {
@@ -208,19 +240,36 @@ fn capture(
     clip: &mut Option<Clip>,
     send: &mpsc::Sender<PathBuf>,
 ) -> Result<()> {
+    pump(
+        manager,
+        || stop.load(Ordering::Relaxed),
+        |pcm, gap| {
+            if clip.is_none() && pcm.iter().any(|&byte| byte != 0) {
+                *clip = Some(Clip::start(folder)?);
+            }
+            if let Some(active) = clip
+                && (active.write(pcm)? || gap)
+            {
+                finish(clip.take(), send)?;
+            }
+            Ok(())
+        },
+    )
+}
+
+pub fn pump(
+    manager: &mut CaptureManager,
+    stop: impl Fn() -> bool,
+    mut push: impl FnMut(&[u8], bool) -> Result<()>,
+) -> Result<()> {
     let mut bytes = [0; 3200];
-    while !stop.load(Ordering::Relaxed) {
+    while !stop() {
         let block = manager
             .read_into(&mut bytes, 1600, Duration::from_millis(500))
             .map_err(|error| format!("Audio read failed: {error:?}"))?;
         let pcm = &bytes[..block.frames * 2];
-        if clip.is_none() && pcm.iter().any(|&byte| byte != 0) {
-            *clip = Some(Clip::start(folder)?);
-        }
-        if let Some(active) = clip
-            && (active.write(pcm)? || block.frames == 0 || block.control.is_some())
-        {
-            finish(clip.take(), send)?;
+        if !stop() {
+            push(pcm, block.frames == 0 || block.control.is_some())?;
         }
         match block.reason {
             PartialReason::Failure(error) => {

@@ -45,6 +45,32 @@ impl Entry {
     }
 }
 
+impl Line {
+    pub fn from_words(words: Vec<tinyasr::Word>) -> Option<Self> {
+        let second = words.first()?.start as u32;
+        let mut text = String::new();
+        for word in words {
+            if !word.join && !text.is_empty() {
+                text.push(' ');
+            }
+            text.push_str(&word.text);
+        }
+        Some(Self {
+            second,
+            text,
+            speaker: String::new(),
+        })
+    }
+}
+
+#[derive(Default, Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct Settings {
+    pub excluded: Vec<String>,
+    pub profiles: std::collections::BTreeMap<String, String>,
+    pub limit_mb: u32,
+}
+
 pub struct Vault {
     db: Connection,
     cipher: XChaCha20Poly1305,
@@ -74,6 +100,7 @@ impl Vault {
         let db = Connection::open(path)?;
         db.execute_batch("PRAGMA temp_store=MEMORY;
             CREATE TABLE IF NOT EXISTS vault (id INTEGER PRIMARY KEY CHECK(id=1),salt BLOB,checkval BLOB);
+            CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY,data BLOB);
             CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY AUTOINCREMENT,info BLOB,audio BLOB);
             CREATE VIRTUAL TABLE temp.search USING fts5(body);")?;
         let header: Option<(Vec<u8>, Vec<u8>)> = db
@@ -132,6 +159,32 @@ impl Vault {
                 msg,
                 aad: label.as_bytes(),
             },
+        )?)
+    }
+
+    pub fn settings(&self) -> Result<Settings> {
+        let data: Option<Vec<u8>> = self
+            .db
+            .query_row("SELECT data FROM settings WHERE id=1", [], |r| r.get(0))
+            .optional()?;
+        match data {
+            None => Ok(Settings::default()),
+            Some(data) => Ok(serde_json::from_slice(&self.decrypt("settings", &data)?)?),
+        }
+    }
+
+    pub fn configure(&self, s: &Settings) -> Result<()> {
+        let data = self.encrypt("settings", &serde_json::to_vec(s)?)?;
+        self.db
+            .execute("INSERT OR REPLACE INTO settings VALUES(1,?)", [data])?;
+        Ok(())
+    }
+
+    pub fn usage(&self) -> Result<(i64, i64)> {
+        Ok(self.db.query_row(
+            "SELECT count(*),coalesce(sum(length(audio)+length(info)),0) FROM clips",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )?)
     }
 
