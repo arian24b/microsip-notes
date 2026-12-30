@@ -7,6 +7,7 @@ use std::{
 };
 use tinyasr::{Models, SAMPLE_RATE, Transcription, Word};
 
+mod analysis;
 mod archive;
 mod record;
 
@@ -190,20 +191,7 @@ impl Notes {
         }
         line.push('\n');
         // Quote possible follow-ups verbatim so they can be checked against the call.
-        if [
-            "پیگیری",
-            "قرار شد",
-            "باید",
-            "لطفاً",
-            "لطفا",
-            "فردا",
-            "ساعت",
-            "مهلت",
-            "جلسه",
-        ]
-        .iter()
-        .any(|cue| line.contains(cue))
-        {
+        if analysis::followup(&line) {
             self.highlights.push_str(&line);
         }
         self.transcript.push_str(&line);
