@@ -10,6 +10,7 @@ use tinyasr::{Models, SAMPLE_RATE, Transcription, Word};
 mod analysis;
 mod archive;
 mod record;
+mod share;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
