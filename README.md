@@ -1,10 +1,68 @@
 # MicroSIP Notes
 
-Record computer playback or transcribe completed [MicroSIP](https://www.microsip.org/help) recordings. [tinyasr](https://github.com/dkaraush/tinyasr) writes timestamped Persian notes locally. The Persian model and Silero voice detector are built in. Neither mode opens the microphone or uploads audio or text.
+Record computer playback or import [MicroSIP](https://www.microsip.org/help) WAV files. Search Persian transcripts, click a timestamp to play the audio, and review contacts and daily notes. [tinyasr](https://github.com/dkaraush/tinyasr) and voice detection run on your computer. The app does not open your microphone.
 
-## Record playback on Windows or macOS
+**Notify participants before recording and get any required consent.** System capture can include other calls, media, private messages and alerts. Choose a single app when possible. Playback usually contains just the remote side of a call. To get both sides, enable MicroSIP recording and import its WAV.
 
-**Before recording, notify everyone involved and obtain any required consent.** System mode includes unrelated calls, alerts and private messages played aloud. A MicroSIP recording notice may not cover other apps. Choose one app to limit capture.
+## Desktop archive
+
+1. Extract the entire package. On Windows run `microsip-notes.exe` with `WebView2Loader.dll` beside it. Install [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if missing. On Apple Silicon open **MicroSIP Notes.app**. These local builds have no publisher signature or Apple notarization. Build from source if your system blocks them.
+2. Choose a unique passphrase of at least 12 characters. Store it safely. **There is no password reset.**
+3. Choose **Import WAV** for a finished recording, or **New recording** to select a playback source and optional contact. See platform requirements below. On macOS, grant recording access to the app when prompted.
+4. Use **Pause**, **Resume** or **Stop** in the window or tray. Green means idle, red means recording, amber means paused and blue means saving. Closing the window hides it. Click **Lock archive** to clear the session or choose **Quit** from the tray. Wait for saving to finish before quitting.
+
+Commands without arguments open this desktop interface. Tray recording reuses the last selection in the current unlocked session. The first time, select a source in the window.
+
+### Find and review
+
+- **Library** searches Persian text, names and apps using SQLite FTS5. It normalizes Persian/Arabic letter and numeral variants. Select a match to jump to the matching passage. Click a timestamp or seek in the waveform. Pause capture before playing archive audio.
+- **Labels** assigns contacts and corrects speaker names. **Contacts** groups recordings by contact and lets you save profile notes. **Daily digest** collects summaries and suggested actions by recording day. **Jalali** switches date display. The date filter uses the system date picker and a Gregorian date.
+- **Summary** selects up to three passages locally. **Follow-ups** quotes possible actions and deadlines based on Persian cues. Check suggestions against the audio. These are extractive notes, and speech recognition may get names or numbers wrong.
+- **Export** writes an unencrypted Markdown file with timestamps, notes and transcripts into a folder you choose, including an Obsidian vault. Export a clip, contact history or daily digest. A synced vault can share this text externally.
+
+### Optional offline models
+
+Install once per user with Python 3.12 and internet access. This downloads pinned Python packages and checksum-verified model files into `~/.microsip-notes/models` (on Windows, under your user profile). The core archive, keyword search, transcription and playback work without Python.
+
+```powershell
+py -3.12 install_models.py
+```
+
+```bash
+python3.12 install_models.py
+```
+
+- **Speakers** estimates turns for one clip using [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), pyannote segmentation and 3D-Speaker. Each transcript line gets the speaker with the longest overlap. Labels are local to the clip, can miss interruptions and are editable. Running again replaces speaker labels.
+- Select **Meaning**, type a question and press Enter. Local [multilingual MiniLM](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2) compares lines to the query, returns up to 30 clips and selects the best matching timestamp in each. Embeddings are recomputed for each search so large archives take longer.
+
+### Optional OpenAI notes
+
+Enter your own [OpenAI API key](https://platform.openai.com/api-keys) in **Settings** for this session, or enter it once in **OpenAI notes**. Confirm **Send transcript** for each clip. Only that transcript, including timestamps and speaker labels, goes to the [Responses API](https://developers.openai.com/api/docs/guides/structured-outputs) with `gpt-5-mini` and `store: false`. Audio stays on the device. Successful responses replace the selected summary and task list. No key is saved to disk by the app. Clear it in Settings, lock or quit to end the session. API charges and [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) apply. Only send transcripts you are authorized to share.
+
+### Storage and exclusions
+
+The desktop archive uses Argon2id and XChaCha20-Poly1305 for audio, transcript metadata, profiles and settings. The full-text index lives in memory while unlocked. Clip counts, sizes and database structure remain visible. Quit before backing up `archive.sqlite` in the following location.
+
+- Windows — `%LOCALAPPDATA%\com.arian24b.microsipnotes`
+- macOS — `~/Library/Application Support/com.arian24b.microsipnotes`
+
+Opus targets 24 kb/s, about 11 MB per hour plus metadata. A clip closes after about five minutes, ten seconds of digital silence, a stream gap, pause or stop. Unfinished audio is held in memory and can be lost on a crash. Imports use the WAV modification time as the approximate call end, accept up to an hour and split at five minutes. Original files remain unchanged.
+
+**Settings** can stop capture after a clip exceeds a storage threshold. Imports may exceed it. Nothing is auto-deleted. With exclusions set, desktop capture only opens eligible apps already playing at start or resume. New apps need a restart of recording. Missing or unsupported app combinations may fail. Windows process trees may include helper processes. Test your setup before relying on filtering.
+
+### Local REST API
+
+Disabled by default. **Settings → Enable local API** displays a loopback URL and a random bearer token. Use both as shown. Access is read-only and expires on disable, lock or quit. Keep the token private. Any client with it can read decrypted content.
+
+| Request | Result |
+| --- | --- |
+| `GET /v1/recordings` | All entries and transcript lines |
+| `GET /v1/recordings/{id}` | One entry |
+| `GET /v1/recordings/{id}/audio` | Ogg Opus bytes |
+
+## Command-line capture on Windows or macOS
+
+**These legacy commands write unencrypted WAV and text files outside the desktop archive. Desktop settings and exclusions do not apply.** Use the desktop for encrypted capture. For macOS command-line use, the executable is in `MicroSIP Notes.app/Contents/MacOS/`.
 
 Extract the package, open a terminal in the executable's folder and choose one command. Minimize the terminal to keep recording. **Press Ctrl+C once and wait for the last note before closing.**
 
@@ -85,7 +143,7 @@ cargo test --locked
 cargo build --release --locked
 ```
 
-Setup fetches pinned tinyasr sources and only the required model files. Run `target/release/microsip-notes.exe` on Windows or `target/release/microsip-notes` on macOS. No separate models or runtime downloads are needed.
+Setup fetches pinned tinyasr sources and only the required model files. Run `target/release/microsip-notes.exe` on Windows or `target/release/microsip-notes` on macOS. The core Persian model is embedded. Keep the Windows loader beside the executable when using a dynamically linked WebView2 build. See above for optional local models.
 
 ## Credits
 
