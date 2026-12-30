@@ -1,0 +1,8 @@
+/target/
+/tinyasr/
+*.wav
+*.WAV
+*.mp3
+*.notes.txt
+*.log
+/microsip-notes-windows-x64.zip
